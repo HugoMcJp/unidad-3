@@ -1,10 +1,8 @@
-﻿using proyecto1_clinica;
-using proyecto1_Clinica;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System;
 
-paciente.cs
 namespace proyecto1_clinica
 {
+    // Representa a cada paciente que llega a la clínica
     public class paciente
     {
         public int expediente { get; set; }
@@ -12,45 +10,102 @@ namespace proyecto1_clinica
         public int edad { get; set; }
         public int prioridad { get; set; }
 
+        // Constructor: inicializa los datos del paciente usando 'this.'
         public paciente(int expediente, string nombre, int edad, int prioridad)
         {
-            expediente = expediente;
-            nombre = nombre;
-            edad = edad;
-            prioridad = prioridad;
+            this.expediente = expediente;
+            this.nombre = nombre;
+            this.edad = edad;
+            this.prioridad = prioridad;
         }
 
+        // Da formato al texto cuando se imprime un paciente en consola
         public override string ToString()
         {
-            return $"Expediente: {expediente}|" +
-                $"Nombre:{nombre}|" +
-                $"Edad:{edad}|" +
-                $"Prioridad:{prioridad}";
+            return $"Expediente: {expediente} | Nombre: {nombre} | Edad: {edad} | Prioridad: {prioridad}";
         }
     }
-}
 
-namespace proyecto1_Clinica
-}
+    // Eslabón de la cola enlazada: guarda al paciente y apunta al que sigue en la fila
     public class nodo
-{
-    public paciente datos;
-    public nodo siguiente;
-
-    public nodo(paciente paciente)
     {
-        datos = paciente;
-        siguiente = null;
+        public paciente datos;
+        public nodo siguiente;
+
+        public nodo(paciente paciente)
+        {
+            datos = paciente;
+            siguiente = null;
+        }
     }
-  }
-}
 
-using system;
+    // Estructura de datos Cola (FIFO: el primero en llegar es el primero en ser atendido)
+    public class Cola
+    {
+        private nodo frente; // Apunta al primer paciente en la fila
+        private nodo final;  // Apunta al último paciente que llegó
 
-namespace proyecto1_clinica
-{
+        public Cola()
+        {
+            frente = null;
+            final = null;
+        }
+
+        // Forma un paciente nuevo al final de la cola
+        public void encolar(paciente paciente)
+        {
+            nodo nuevoNodo = new nodo(paciente);
+            if (frente == null)
+            {
+                // Si la cola está vacía, el nuevo es tanto el frente como el final
+                frente = nuevoNodo;
+                final = nuevoNodo;
+            }
+            else
+            {
+                // Si ya hay gente, el último apunta al nuevo y actualizamos el final
+                final.siguiente = nuevoNodo;
+                final = nuevoNodo;
+            }
+        }
+
+        // Saca y devuelve al paciente que está hasta adelante para atenderlo
+        public paciente desencolar()
+        {
+            if (frente == null)
+                return null; // No hay pacientes esperando
+
+            paciente paciente = frente.datos;
+            frente = frente.siguiente; // El segundo de la fila pasa a ser el primero
+
+            // Si la fila quedó vacía, limpiamos también el apuntador 'final'
+            if (frente == null)
+                final = null;
+
+            return paciente;
+        }
+
+        // Recorre toda la cola desde el frente hasta el final e imprime cada paciente
+        public void mostrar()
+        {
+            if (frente == null)
+            {
+                Console.WriteLine("No hay pacientes registrados.");
+                return;
+            }
+
+            nodo aux = frente;
+            while (aux != null)
+            {
+                Console.WriteLine(aux.datos);
+                aux = aux.siguiente;
+            }
+        }
+    }
+
     internal class Program
     {
+        // Instancia global de la cola de pacientes
         static Cola pacientes = new Cola();
 
         static void Main(string[] args)
@@ -60,133 +115,74 @@ namespace proyecto1_clinica
             do
             {
                 Console.Clear();
-
-                Console.WriteLine("=====CLINICA=====");
-                Console.WriteLine("1. registrar paciente");
-                Console.WriteLine("2. atender pacientes");
-                Console.WriteLine("3.Mostrar pacientes");
+                Console.WriteLine("===== CLINICA =====");
+                Console.WriteLine("1. Registrar paciente");
+                Console.WriteLine("2. Atender paciente");
+                Console.WriteLine("3. Mostrar pacientes");
                 Console.WriteLine("0. Salir");
-                Console.Write("opcion:");
+                Console.Write("Opcion: ");
 
                 opcion = int.Parse(Console.ReadLine());
 
                 switch (opcion)
                 {
                     case 1:
-                        registrarPaciente();
+                        registrarPaciente(); // Nombre unificado con el método de abajo
                         break;
                     case 2:
-                        atenderPaciente();
+                        atenderPaciente();   // Nombre unificado con el método de abajo
                         break;
                     case 3:
                         pacientes.mostrar();
-                        console.readkey();
+                        Console.ReadKey();
                         break;
                 }
 
             } while (opcion != 0);
         }
 
-        static void registrar()
+        // Pide los datos por consola y agrega el paciente a la cola
+        static void registrarPaciente()
         {
-            console.write("expediente:");
-            int expediente = int.parse(console.readline());
+            Console.Write("Expediente: ");
+            int expediente = int.Parse(Console.ReadLine());
 
-            console.write("nombre:");
-            string nombre = console.readline();
+            Console.Write("Nombre: ");
+            string nombre = Console.ReadLine();
 
-            console.write("edad:");
-            int edad = int.parse(console.readline());
+            Console.Write("Edad: ");
+            int edad = int.Parse(Console.ReadLine());
 
-            console.write("prioridad:");
-            int prioridad = int.parse(console.readline());
+            Console.Write("Prioridad: ");
+            int prioridad = int.Parse(Console.ReadLine());
 
             paciente paciente = new paciente(expediente, nombre, edad, prioridad);
-
             pacientes.encolar(paciente);
 
-            console.writeLine("paciente registrado.");
-            console.readkey();
+            Console.WriteLine("Paciente registrado.");
+            Console.ReadKey();
         }
 
-        static void atender()
+        // Saca al primer paciente de la cola y muestra sus datos en pantalla
+        static void atenderPaciente()
         {
             paciente paciente = pacientes.desencolar();
 
-            if (paciente != null)
-                console.writeLine("no hay pacientes.");
-            else
-                console.writeLine("atendiendo.");
-
-            if (paciente != null)
-                console.writeLine(paciente);
-            console.readkey();
-        }
-    }
-}
-
-using System;
-namespace proyecto1_clinica
-{
-    public class Cola
-    {
-        private nodo frente;
-        private nodo final;
-        public Cola()
-        {
-            frente = null;
-            final = null;
-        }
-        public void encolar(paciente paciente)
-        {
-            nodo nuevoNodo = new nodo(paciente);
-            if (frente == null)
+            // CORRECCIÓN: Debe comprobar '== null' para saber si estaba vacía
+            if (paciente == null)
             {
-                frente = nuevoNodo;
-                final = nuevoNodo;
+                Console.WriteLine("No hay pacientes.");
             }
             else
             {
-                final.siguiente = nuevoNodo;
-                final = nuevoNodo;
+                Console.WriteLine("Atendiendo:");
+                Console.WriteLine(paciente);
             }
-        }
-        public paciente desencolar()
-        {
-            if (frente == null)
-                return null;
-            paciente paciente = frente.datos;
-            frente = frente.siguiente;
-            if (frente == null)
-                final = null;
-            return paciente;
-        }
-        public void mostrar()
-        {
-            if (frente == null)
-            {
-                Console.WriteLine("No hay pacientes registrados.");
-                return;
-            }
-            nodo aux = frente;
-            while (aux != null)
-            {
-                Console.WriteLine(aux.datos);
-                aux = aux.siguiente;
-            }
+
+            Console.ReadKey();
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
 
 
 
