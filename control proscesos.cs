@@ -3,16 +3,18 @@ using System.Text;
 
 namespace Proyecto9_Procesos
 {
+    // Estados posibles por los que pasa un proceso durante su ciclo de vida
     enum EstadoProceso { NUEVO, LISTO, EJECUTANDO, BLOQUEADO, TERMINADO }
 
+    // Representa un proceso (PCB: Bloque de Control de Procesos)
     class Proceso
     {
-        public int PID { get; }
-        public string Nombre { get; }
-        public int Prioridad { get; }
-        public EstadoProceso Estado { get; set; }
-        public int TiempoEjecucion { get; }
-        public int TiempoRestante { get; set; }
+        public int PID { get; }                   // Identificador único del proceso
+        public string Nombre { get; }             // Nombre del programa/tarea
+        public int Prioridad { get; }             // Nivel de prioridad asignado
+        public EstadoProceso Estado { get; set; } // Estado actual del proceso
+        public int TiempoEjecucion { get; }       // Tiempo total de CPU que necesita
+        public int TiempoRestante { get; set; }   // Tiempo que aún le falta para terminar
 
         public Proceso(int pid, string nombre, int prioridad, int tiempo)
         {
@@ -21,15 +23,17 @@ namespace Proyecto9_Procesos
             Prioridad = prioridad;
             TiempoEjecucion = tiempo;
             TiempoRestante = tiempo;
-            Estado = EstadoProceso.NUEVO;
+            Estado = EstadoProceso.NUEVO; // Todo proceso nace en estado NUEVO
         }
 
+        // Formatea el ID con dos dígitos (ej. P01, P02)
         public string Codigo => $"P{PID:D2}";
 
         public override string ToString() =>
             $"{Codigo} | {Nombre,-12} | Prioridad: {Prioridad} | {Estado,-10} | Tiempo: {TiempoEjecucion} (restante {TiempoRestante})";
     }
 
+    // Nodo básico usado por la ListaEnlazada y la Cola dinámica
     class Nodo
     {
         public Proceso Dato;
@@ -37,11 +41,12 @@ namespace Proyecto9_Procesos
         public Nodo(Proceso p) { Dato = p; }
     }
 
-    // LISTA ENLAZADA: tabla general de procesos
+    // 1. LISTA ENLAZADA: almacena el registro maestro de TODOS los procesos creados
     class ListaEnlazada
     {
-        private Nodo cabeza;
+        private Nodo cabeza; // Primer nodo de la lista
 
+        // Agrega un proceso al final de la lista general
         public void Agregar(Proceso p)
         {
             var nuevo = new Nodo(p);
@@ -51,6 +56,7 @@ namespace Proyecto9_Procesos
             actual.Siguiente = nuevo;
         }
 
+        // Busca un proceso por su PID recorriendo toda la lista
         public Proceso Buscar(int pid)
         {
             for (var a = cabeza; a != null; a = a.Siguiente)
@@ -58,6 +64,7 @@ namespace Proyecto9_Procesos
             return null;
         }
 
+        // Desenlaza y elimina un proceso de la lista según su PID
         public bool Eliminar(int pid)
         {
             Nodo anterior = null, actual = cabeza;
@@ -65,8 +72,8 @@ namespace Proyecto9_Procesos
             {
                 if (actual.Dato.PID == pid)
                 {
-                    if (anterior == null) cabeza = actual.Siguiente;
-                    else anterior.Siguiente = actual.Siguiente;
+                    if (anterior == null) cabeza = actual.Siguiente; // Era el primero
+                    else anterior.Siguiente = actual.Siguiente;      // Salta el nodo eliminado
                     return true;
                 }
                 anterior = actual;
@@ -75,6 +82,7 @@ namespace Proyecto9_Procesos
             return false;
         }
 
+        // Imprime todos los procesos registrados sin importar su estado
         public void Mostrar()
         {
             if (cabeza == null) { Console.WriteLine("No hay procesos registrados."); return; }
@@ -83,11 +91,12 @@ namespace Proyecto9_Procesos
         }
     }
 
-    // COLA (enlazada): procesos BLOQUEADOS
+    // 2. COLA DINÁMICA (FIFO): almacena los procesos en estado BLOQUEADO
     class Cola
     {
-        private Nodo frente, final;
+        private Nodo frente, final; // Apuntadores al inicio y fin de la cola
 
+        // Inserta un proceso bloqueado al final de la cola
         public void Encolar(Proceso p)
         {
             var nuevo = new Nodo(p);
@@ -95,15 +104,17 @@ namespace Proyecto9_Procesos
             else { final.Siguiente = nuevo; final = nuevo; }
         }
 
+        // Saca el primer proceso que entró a la cola
         public Proceso Desencolar()
         {
             if (frente == null) return null;
             var p = frente.Dato;
             frente = frente.Siguiente;
-            if (frente == null) final = null;
+            if (frente == null) final = null; // Si quedó vacía, limpia 'final'
             return p;
         }
 
+        // Elimina un proceso específico de cualquier posición de la cola
         public bool Eliminar(int pid)
         {
             Nodo anterior = null, actual = frente;
@@ -113,7 +124,7 @@ namespace Proyecto9_Procesos
                 {
                     if (anterior == null) frente = actual.Siguiente;
                     else anterior.Siguiente = actual.Siguiente;
-                    if (actual == final) final = anterior;
+                    if (actual == final) final = anterior; // Actualiza 'final' si se borró el último
                     return true;
                 }
                 anterior = actual;
@@ -122,6 +133,7 @@ namespace Proyecto9_Procesos
             return false;
         }
 
+        // Devuelve los códigos de los procesos en fila (ej. P01 -> P03)
         public string Texto()
         {
             if (frente == null) return "(vacía)";
@@ -132,17 +144,18 @@ namespace Proyecto9_Procesos
         }
     }
 
-    // COLA CIRCULAR (arreglo): procesos LISTOS, planificación Round Robin
+    // 3. COLA CIRCULAR (Arreglo fijo): gestiona procesos LISTOS para planificación Round Robin
     class ColaCircular
     {
-        private readonly Proceso[] datos;
-        private int frente, cantidad;
+        private readonly Proceso[] datos; // Arreglo de capacidad limitada
+        private int frente, cantidad;     // Índice del primero y contador de elementos
 
         public ColaCircular(int capacidad) { datos = new Proceso[capacidad]; }
 
         public bool EstaVacia => cantidad == 0;
         public bool EstaLlena => cantidad == datos.Length;
 
+        // Inserta al final usando módulo (%) para dar la vuelta al arreglo si hay espacio libre al inicio
         public bool Encolar(Proceso p)
         {
             if (EstaLlena) return false;
@@ -151,6 +164,7 @@ namespace Proyecto9_Procesos
             return true;
         }
 
+        // Extrae el proceso del frente y avanza el índice circularmente
         public Proceso Desencolar()
         {
             if (EstaVacia) return null;
@@ -161,6 +175,7 @@ namespace Proyecto9_Procesos
             return p;
         }
 
+        // Rota toda la cola para sacar únicamente el proceso que coincide con el PID
         public bool Eliminar(int pid)
         {
             bool hallado = false;
@@ -168,206 +183,16 @@ namespace Proyecto9_Procesos
             for (int i = 0; i < n; i++)
             {
                 var p = Desencolar();
-                if (p.PID == pid) hallado = true;
-                else Encolar(p);
+                if (p.PID == pid) hallado = true; // No se vuelve a encolar
+                else Encolar(p);                  // Los demás regresan en su mismo orden
             }
             return hallado;
         }
 
+        // Muestra el orden de turnos actual en la cola circular
         public string Texto()
         {
             if (EstaVacia) return "(vacía)";
             string s = "";
             for (int i = 0; i < cantidad; i++)
-                s += datos[(frente + i) % datos.Length].Codigo + (i < cantidad - 1 ? " → " : "");
-            return s;
-        }
-    }
-
-    class GestorProcesos
-    {
-        private readonly ListaEnlazada tabla = new ListaEnlazada();
-        private readonly ColaCircular listos = new ColaCircular(10);
-        private readonly Cola bloqueados = new Cola();
-        private int siguientePid = 1;
-        public int Quantum { get; set; } = 3;
-
-        public void Crear(string nombre, int prioridad, int tiempo)
-        {
-            if (listos.EstaLlena)
-            {
-                Console.WriteLine("La cola de listos está llena (máx. 10).");
-                return;
-            }
-            var p = new Proceso(siguientePid++, nombre, prioridad, tiempo);
-            tabla.Agregar(p);                 // NUEVO
-            p.Estado = EstadoProceso.LISTO;   // admitido
-            listos.Encolar(p);
-            Console.WriteLine($"Proceso {p.Codigo} creado (NUEVO) y admitido a la cola de listos (LISTO).");
-        }
-
-        public void Eliminar(int pid)
-        {
-            var p = tabla.Buscar(pid);
-            if (p == null) { Console.WriteLine("Proceso no encontrado."); return; }
-            listos.Eliminar(pid);
-            bloqueados.Eliminar(pid);
-            tabla.Eliminar(pid);
-            Console.WriteLine($"Proceso {p.Codigo} eliminado.");
-        }
-
-        public void EjecutarSiguiente()
-        {
-            var p = listos.Desencolar();
-            if (p == null) { Console.WriteLine("No hay procesos listos para ejecutar."); return; }
-
-            p.Estado = EstadoProceso.EJECUTANDO;
-            int uso = Math.Min(Quantum, p.TiempoRestante);
-            p.TiempoRestante -= uso;
-            Console.WriteLine($"Ejecutando {p.Codigo} ({p.Nombre}) durante {uso} unidad(es)...");
-
-            if (p.TiempoRestante == 0)
-            {
-                p.Estado = EstadoProceso.TERMINADO;
-                Console.WriteLine($"{p.Codigo} ha TERMINADO.");
-            }
-            else
-            {
-                p.Estado = EstadoProceso.LISTO;
-                listos.Encolar(p);
-                Console.WriteLine($"{p.Codigo} vuelve a la cola de listos (restante {p.TiempoRestante}).");
-            }
-        }
-
-        public void Bloquear(int pid)
-        {
-            var p = tabla.Buscar(pid);
-            if (p == null) { Console.WriteLine("Proceso no encontrado."); return; }
-            if (p.Estado != EstadoProceso.LISTO)
-            {
-                Console.WriteLine($"Solo se puede bloquear un proceso LISTO (estado actual: {p.Estado}).");
-                return;
-            }
-            listos.Eliminar(pid);
-            p.Estado = EstadoProceso.BLOQUEADO;
-            bloqueados.Encolar(p);
-            Console.WriteLine($"{p.Codigo} ahora está BLOQUEADO.");
-        }
-
-        public void Desbloquear(int pid)
-        {
-            var p = tabla.Buscar(pid);
-            if (p == null) { Console.WriteLine("Proceso no encontrado."); return; }
-            if (p.Estado != EstadoProceso.BLOQUEADO)
-            {
-                Console.WriteLine($"El proceso no está BLOQUEADO (estado actual: {p.Estado}).");
-                return;
-            }
-            if (listos.EstaLlena) { Console.WriteLine("La cola de listos está llena."); return; }
-            bloqueados.Eliminar(pid);
-            p.Estado = EstadoProceso.LISTO;
-            listos.Encolar(p);
-            Console.WriteLine($"{p.Codigo} desbloqueado y enviado a la cola de listos.");
-        }
-
-        public void MostrarProcesos() => tabla.Mostrar();
-
-        public void Buscar(int pid)
-        {
-            var p = tabla.Buscar(pid);
-            Console.WriteLine(p == null ? "Proceso no encontrado." : p.ToString());
-        }
-
-        public void MostrarColas()
-        {
-            Console.WriteLine("COLA DE LISTOS (circular): " + listos.Texto());
-            Console.WriteLine("COLA DE BLOQUEADOS:        " + bloqueados.Texto());
-            Console.WriteLine("Quantum actual: " + Quantum);
-        }
-
-        public void EjecutarTodos()
-        {
-            if (listos.EstaVacia) { Console.WriteLine("No hay procesos listos."); return; }
-            while (!listos.EstaVacia) EjecutarSiguiente();
-        }
-    }
-
-    class Program
-    {
-        static int LeerEntero(string mensaje)
-        {
-            int valor;
-            Console.Write(mensaje);
-            while (!int.TryParse(Console.ReadLine(), out valor) || valor < 0)
-                Console.Write("Valor inválido. " + mensaje);
-            return valor;
-        }
-
-        static void AdministrarCola(GestorProcesos gestor)
-        {
-            int op;
-            do
-            {
-                Console.WriteLine("\n--- ADMINISTRAR COLA DE PROCESOS ---");
-                Console.WriteLine("1. Ver colas");
-                Console.WriteLine("2. Ejecutar todos los listos (Round Robin)");
-                Console.WriteLine("3. Cambiar quantum");
-                Console.WriteLine("0. Volver");
-                op = LeerEntero("Opción: ");
-                switch (op)
-                {
-                    case 1: gestor.MostrarColas(); break;
-                    case 2: gestor.EjecutarTodos(); break;
-                    case 3:
-                        int q = LeerEntero("Nuevo quantum: ");
-                        if (q > 0) gestor.Quantum = q;
-                        else Console.WriteLine("El quantum debe ser mayor que 0.");
-                        break;
-                }
-            } while (op != 0);
-        }
-
-        static void Main()
-        {
-            Console.OutputEncoding = Encoding.UTF8;
-            var gestor = new GestorProcesos();
-            int opcion;
-
-            do
-            {
-                Console.WriteLine("\n===== CONTROL DE PROCESOS =====");
-                Console.WriteLine("1. Crear proceso");
-                Console.WriteLine("2. Eliminar proceso");
-                Console.WriteLine("3. Ejecutar proceso");
-                Console.WriteLine("4. Bloquear proceso");
-                Console.WriteLine("5. Desbloquear proceso");
-                Console.WriteLine("6. Mostrar procesos");
-                Console.WriteLine("7. Buscar proceso");
-                Console.WriteLine("8. Administrar cola de procesos");
-                Console.WriteLine("0. Salir");
-                opcion = LeerEntero("Opción: ");
-
-                switch (opcion)
-                {
-                    case 1:
-                        Console.Write("Nombre: ");
-                        string nombre = Console.ReadLine();
-                        int prioridad = LeerEntero("Prioridad: ");
-                        int tiempo = LeerEntero("Tiempo de ejecución: ");
-                        if (tiempo == 0) Console.WriteLine("El tiempo debe ser mayor que 0.");
-                        else gestor.Crear(nombre, prioridad, tiempo);
-                        break;
-                    case 2: gestor.Eliminar(LeerEntero("PID a eliminar: ")); break;
-                    case 3: gestor.EjecutarSiguiente(); break;
-                    case 4: gestor.Bloquear(LeerEntero("PID a bloquear: ")); break;
-                    case 5: gestor.Desbloquear(LeerEntero("PID a desbloquear: ")); break;
-                    case 6: gestor.MostrarProcesos(); break;
-                    case 7: gestor.Buscar(LeerEntero("PID a buscar: ")); break;
-                    case 8: AdministrarCola(gestor); break;
-                    case 0: Console.WriteLine("Saliendo..."); break;
-                    default: Console.WriteLine("Opción no válida."); break;
-                }
-            } while (opcion != 0);
-        }
-    }
-}
+                s += datos[(frente + i) % datos.Length].Codigo + (i < cantidad -
